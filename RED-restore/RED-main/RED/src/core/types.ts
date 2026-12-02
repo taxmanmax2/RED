@@ -1,4 +1,4 @@
-export type Race = 'Human' | 'Elf' | 'Dwarf' | 'Beastkin';
+export type Race = 'Human' | 'Elf' | 'Dwarf';
 export type CharacterClass = 'knight' | 'mage' | 'ranger' | 'assassin' | 'paladin';
 export type CreatureKind = 'wolf' | 'deer' | 'bear';
 export type CreatureMood = 'hostile' | 'passive' | 'territorial' | 'tamed' | 'dead';
@@ -87,7 +87,6 @@ export const RACE_ATTRIBUTES: Record<Race, Attributes> = {
   Human: { health: 110, stamina: 105, mana: 100, strength: 10, agility: 10, intelligence: 10, defense: 10 },
   Elf: { health: 95, stamina: 110, mana: 125, strength: 8, agility: 14, intelligence: 13, defense: 8 },
   Dwarf: { health: 130, stamina: 115, mana: 80, strength: 14, agility: 7, intelligence: 9, defense: 15 },
-  Beastkin: { health: 105, stamina: 125, mana: 90, strength: 12, agility: 15, intelligence: 8, defense: 9 },
 };
 
 export function createCharacter(

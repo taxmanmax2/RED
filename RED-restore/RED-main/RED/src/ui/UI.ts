@@ -189,7 +189,7 @@ export class UI {
           </div>
           <div class="section-heading"><span>02</span><span>CHOOSE YOUR HERITAGE</span><i></i></div>
           <div class="race-grid" role="group" aria-label="Choose a character race">
-            ${(['Human', 'Elf', 'Dwarf', 'Beastkin'] as Race[]).map((race) => `
+            ${(['Human', 'Elf', 'Dwarf'] as Race[]).map((race) => `
               <button type="button" class="race-card ${race === this.selectedRace ? 'selected' : ''}" data-race="${race}" aria-pressed="${race === this.selectedRace}">
                 <span class="race-sigil" aria-hidden="true">${this.raceIcon(race)}</span><strong>${race}</strong>
                 <small>${this.raceSummary(race)}</small>
@@ -222,7 +222,7 @@ export class UI {
   }
 
   private raceIcon(race: Race): string {
-    return ({ Human: '✦', Elf: '⌁', Dwarf: '⬡', Beastkin: '❋' })[race];
+    return ({ Human: '✦', Elf: '⌁', Dwarf: '⬡' })[race];
   }
 
   private raceSummary(race: Race): string {
@@ -230,7 +230,6 @@ export class UI {
       Human: 'Versatile',
       Elf: 'Arcane',
       Dwarf: 'Resolute',
-      Beastkin: 'Untamed',
     })[race];
   }
 
@@ -243,7 +242,6 @@ export class UI {
       Human: { advantage: 'Balanced · adaptable', description: 'A resourceful people, equally at home with blade, spell, or unfamiliar paths.' },
       Elf: { advantage: 'Agility · arcane insight', description: 'Keen senses and an old bond with magic lend grace to every encounter.' },
       Dwarf: { advantage: 'Health · strength · defense', description: 'Mountain-forged and steadfast, dwarves endure where others falter.' },
-      Beastkin: { advantage: 'Agility · stamina', description: 'Instinct and an unyielding spirit make the wilds feel like home.' },
     };
     const selected = detailsByRace[this.selectedRace];
     const stats: Array<[string, number]> = [

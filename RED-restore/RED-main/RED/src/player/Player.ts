@@ -550,7 +550,11 @@ export class Player {
     const hasMeshes = (scene: THREE.Object3D): boolean => {
       let found = false;
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh) found = true;
+        if (object instanceof THREE.Mesh) {
+          found = true;
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
       });
       return found;
     };
@@ -605,6 +609,7 @@ export class Player {
     try {
       thirdPersonMount = createRoot(thirdPerson, false);
       firstPersonMount = createRoot(firstPerson, true);
+      this.resolveWeaponSocket(this.visualRig.model, config.attachment.socketName);
     } catch (error) {
       this.assets.releaseModel(thirdPerson.scene);
       this.assets.releaseModel(firstPerson.scene);
@@ -644,10 +649,16 @@ export class Player {
 
   private mountThirdPersonWeapon(rig: THREE.Object3D, socketName = 'WeaponSocket'): void {
     if (!this.thirdPersonWeapon) return;
-    const socket = rig.getObjectByName(socketName);
-    if (!socket) throw new Error(`Could not attach the equipped weapon: "${socketName}" was not found.`);
+    const socket = this.resolveWeaponSocket(rig, socketName);
     for (const part of this.defaultWeaponParts) part.visible = false;
     socket.add(this.thirdPersonWeapon.root);
+  }
+
+  private resolveWeaponSocket(rig: THREE.Object3D, socketName: string): THREE.Object3D {
+    const socket = rig.getObjectByName(socketName)
+      ?? (socketName === 'hand_R' ? rig.getObjectByName('WeaponSocket') : null);
+    if (!socket) throw new Error(`Could not attach the equipped weapon: "${socketName}" was not found.`);
+    return socket;
   }
 
   private clearEquippedWeaponModels(): void {
@@ -893,7 +904,6 @@ export class Player {
       Human: { eye: 1.76, target: 1.05 },
       Elf: { eye: 1.9, target: 1.15 },
       Dwarf: { eye: 1.38, target: 0.82 },
-      Beastkin: { eye: 1.79, target: 1.05 },
     }[this.character.race];
     this.cameraManager.update(this.model, look.x, look.y, delta, 0.003, raceCameraHeight.eye, raceCameraHeight.target);
   }

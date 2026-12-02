@@ -9,10 +9,14 @@ import {
 const DATABASE = 'red-forgotten-valley';
 const STORE = 'saves';
 const SAVE_KEY = 'main';
-const SAVE_VERSION = 6;
+const SAVE_VERSION = 7;
 
-const RACES: readonly Race[] = ['Human', 'Elf', 'Dwarf', 'Beastkin'];
+const RACES: readonly Race[] = ['Human', 'Elf', 'Dwarf'];
 const CLASSES: readonly CharacterClass[] = ['knight', 'mage', 'ranger', 'assassin', 'paladin'];
+
+function normalizeRace(value: unknown): Race {
+  return RACES.find((race) => race === value) ?? 'Human';
+}
 
 interface SaveRecord {
   version: number;
@@ -166,6 +170,17 @@ export class SaveManager {
         };
         continue;
       }
+      if (record.version === 6) {
+        record = {
+          ...record,
+          version: 7,
+          character: {
+            ...record.character,
+            race: normalizeRace(record.character.race),
+          },
+        };
+        continue;
+      }
       throw new Error(`No migration exists for save version ${record.version}.`);
     }
     let needsSave = record.version !== saved.version;
@@ -184,7 +199,7 @@ export class SaveManager {
   }
 
   private normalizeCharacterSelection(character: CharacterData): CharacterData {
-    const race = RACES.includes(character.race) ? character.race : 'Human';
+    const race = normalizeRace(character.race);
     const requestedClass = CLASSES.includes(character.characterClass)
       ? character.characterClass
       : race === 'Elf' ? 'mage' : 'knight';
