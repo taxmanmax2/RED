@@ -17,6 +17,7 @@ import {
 import { ElfMageRig } from '../actors/ElfMageRig';
 import { disposeActorModel } from '../actors/ActorGeometry';
 import { getWeaponAssetConfig } from './WeaponConfig';
+import { createWeaponMount, filterWeaponVariant } from './WeaponMount';
 import {
   dodgeTravelFraction,
   getDodgeDirection,
@@ -547,6 +548,8 @@ export class Player {
       this.assets.loadModel(config.path, () => new THREE.Group()),
       this.assets.loadModel(config.path, () => new THREE.Group()),
     ]);
+    const thirdPersonMeshCount = filterWeaponVariant(thirdPerson.scene, config.meshNamePrefix);
+    const firstPersonMeshCount = filterWeaponVariant(firstPerson.scene, config.meshNamePrefix);
     const hasMeshes = (scene: THREE.Object3D): boolean => {
       let found = false;
       scene.traverse((object) => {
@@ -558,7 +561,8 @@ export class Player {
       });
       return found;
     };
-    if (!hasMeshes(thirdPerson.scene) || !hasMeshes(firstPerson.scene)) {
+    if (thirdPersonMeshCount === 0 || firstPersonMeshCount === 0
+      || !hasMeshes(thirdPerson.scene) || !hasMeshes(firstPerson.scene)) {
       this.assets.releaseModel(thirdPerson.scene);
       this.assets.releaseModel(firstPerson.scene);
       throw new Error(`Weapon "${item}" contains no renderable meshes.`);
@@ -569,46 +573,15 @@ export class Player {
       return false;
     }
 
-    const createRoot = (loaded: LoadedModel, firstPersonView: boolean): {
-      root: THREE.Group;
-      bladeHilt: THREE.Vector3;
-      bladeTip: THREE.Vector3;
-    } => {
-      const bounds = new THREE.Box3().setFromObject(loaded.scene);
-      const size = bounds.getSize(new THREE.Vector3());
-      const center = bounds.getCenter(new THREE.Vector3());
-      const { attachment } = config;
-      const length = attachment.lengthAxis === 'y' ? size.y : size.z;
-      if (!Number.isFinite(length) || length <= 0) {
-        throw new Error(`Weapon "${item}" has invalid length bounds.`);
-      }
-      let bladeHilt: THREE.Vector3;
-      let bladeTip: THREE.Vector3;
-      if (attachment.lengthAxis === 'y') {
-        loaded.scene.position.set(-center.x, -bounds.min.y, -center.z);
-        bladeHilt = new THREE.Vector3(center.x, bounds.min.y, center.z);
-        bladeTip = new THREE.Vector3(center.x, bounds.max.y, center.z);
-      } else {
-        const gripZ = attachment.gripEnd === 'min-z' ? bounds.min.z : bounds.max.z;
-        const tipZ = attachment.gripEnd === 'min-z' ? bounds.max.z : bounds.min.z;
-        loaded.scene.position.set(-center.x, -center.y, -gripZ);
-        bladeHilt = new THREE.Vector3(center.x, center.y, gripZ);
-        bladeTip = new THREE.Vector3(center.x, center.y, tipZ);
-      }
-      const root = new THREE.Group();
-      root.rotation.x = attachment.weaponRotationX;
-      const firstPersonScale = firstPersonView ? attachment.firstPersonScale : 1;
-      root.scale.setScalar((attachment.targetHeight * firstPersonScale) / length);
-      root.position.y = attachment.gripOffset;
-      root.add(loaded.scene);
-      return { root, bladeHilt, bladeTip };
-    };
-
-    let thirdPersonMount: ReturnType<typeof createRoot>;
-    let firstPersonMount: ReturnType<typeof createRoot>;
+    let thirdPersonMount: ReturnType<typeof createWeaponMount>;
+    let firstPersonMount: ReturnType<typeof createWeaponMount>;
     try {
-      thirdPersonMount = createRoot(thirdPerson, false);
-      firstPersonMount = createRoot(firstPerson, true);
+      thirdPersonMount = createWeaponMount(thirdPerson.scene, config.attachment);
+      firstPersonMount = createWeaponMount(
+        firstPerson.scene,
+        config.attachment,
+        config.attachment.firstPersonScale,
+      );
       this.resolveWeaponSocket(this.visualRig.model, config.attachment.socketName);
     } catch (error) {
       this.assets.releaseModel(thirdPerson.scene);

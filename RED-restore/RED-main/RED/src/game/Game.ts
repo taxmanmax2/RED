@@ -22,11 +22,13 @@ import { createCharacterRig, type CharacterRig } from '../actors/CharacterRig';
 import { disposeActorModel } from '../actors/ActorGeometry';
 import { Player } from '../player/Player';
 import {
+  getPlayableWeapons,
   getWeaponAttackSpeed,
   getWeaponAssetConfig,
   getWeaponDamageMultiplier,
   getWeaponReachMultiplier,
 } from '../player/WeaponConfig';
+import { createWeaponMount } from '../player/WeaponMount';
 import { World } from '../world/World';
 import { UI } from '../ui/UI';
 import {
@@ -230,7 +232,11 @@ export class Game {
   }
 
   private startNewCharacter(race: Race, name: string, characterClass: CharacterClass, weapon: string): void {
-    this.launchCharacter(createCharacter(race, name.slice(0, 20) || 'Wayfarer', characterClass, weapon));
+    const character = createCharacter(race, name.slice(0, 20) || 'Wayfarer', characterClass, weapon);
+    character.inventory.push(...getPlayableWeapons(characterClass, race)
+      .map(({ displayName }) => displayName)
+      .filter((displayName) => !character.inventory.includes(displayName)));
+    this.launchCharacter(character);
   }
 
   private continueCharacter(): void {
@@ -330,27 +336,9 @@ export class Game {
         this.assets.releaseModel(loaded.scene);
         return;
       }
-      const bounds = new THREE.Box3().setFromObject(loaded.scene);
-      const size = bounds.getSize(new THREE.Vector3());
-      const center = bounds.getCenter(new THREE.Vector3());
-      const length = attachment.lengthAxis === 'y' ? size.y : size.z;
-      if (!Number.isFinite(length) || length <= 0) {
-        this.assets.releaseModel(loaded.scene);
-        throw new Error(`Preview weapon "${path}" has invalid length bounds.`);
-      }
-      if (attachment.lengthAxis === 'y') {
-        loaded.scene.position.set(-center.x, -bounds.min.y, -center.z);
-      } else {
-        const gripZ = attachment.gripEnd === 'min-z' ? bounds.min.z : bounds.max.z;
-        loaded.scene.position.set(-center.x, -center.y, -gripZ);
-      }
-      const root = new THREE.Group();
-      root.rotation.x = attachment.weaponRotationX;
-      root.scale.setScalar(attachment.targetHeight / length);
-      root.position.y = attachment.gripOffset;
-      root.add(loaded.scene);
-      socket.add(root);
-      this.menuPreviewWeapon = { loaded, root };
+      const mount = createWeaponMount(loaded.scene, attachment);
+      socket.add(mount.root);
+      this.menuPreviewWeapon = { loaded, root: mount.root };
     } catch (error) {
       console.error(`Could not load character preview weapon "${path}".`, error);
     }

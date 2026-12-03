@@ -214,6 +214,9 @@ export class SaveManager {
     ) ?? getDefaultWeapon(characterClass, race);
     const inventory = Array.isArray(character.inventory) ? [...character.inventory] : [];
     if (characterClass === 'mage' && !inventory.includes('Crystal Staff')) inventory.push('Crystal Staff');
+    for (const weapon of weaponOptions) {
+      if (!inventory.includes(weapon.displayName)) inventory.push(weapon.displayName);
+    }
     if (!inventory.includes(equippedWeapon)) inventory.push(equippedWeapon);
     const busterKills = Number.isFinite(character.busterKills)
       ? Math.max(0, Math.min(10, Math.floor(character.busterKills)))

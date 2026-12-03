@@ -1,29 +1,37 @@
 import crystalStaffPath from '../../crystal-staff.glb?url';
 import type { CharacterClass, Race } from '../core/types';
 
-export type WeaponCategory = 'greatsword' | 'sword' | 'dagger' | 'staff';
+export type WeaponCategory = 'greatsword' | 'sword' | 'dagger' | 'staff' | 'axe';
+export type WeaponLengthAxis = 'x' | 'y' | 'z';
+export type WeaponGripEnd = 'min-x' | 'max-x' | 'min-y' | 'max-y' | 'min-z' | 'max-z';
+export type WeaponRarity = 'Common' | 'Rare' | 'Epic' | 'Legendary';
+
+export interface WeaponAttachmentConfig {
+  socketName: 'WeaponSocket' | 'ElfWeaponSocket' | 'hand_R';
+  gripEnd: WeaponGripEnd;
+  lengthAxis: WeaponLengthAxis;
+  gripOffset: number;
+  targetHeight: number;
+  firstPersonScale: number;
+}
 
 export interface WeaponAssetConfig {
   id: string;
   displayName: string;
   path: string;
-  previewImage: string;
+  meshNamePrefix?: string;
+  previewImage?: string;
   category: WeaponCategory;
   compatibleClasses: readonly CharacterClass[];
   description: string;
+  rarity: WeaponRarity;
+  handedness: 'one-handed' | 'two-handed';
+  twoHandGripSupported: boolean;
   damageMultiplier: number;
   attackSpeed: number;
   reach: number;
   animationStyle: 'sword' | 'greatsword' | 'dagger' | 'staff';
-  attachment: {
-    socketName: 'WeaponSocket' | 'ElfWeaponSocket' | 'hand_R';
-    gripEnd: 'min-z' | 'max-z' | 'min-y';
-    lengthAxis: 'y' | 'z';
-    weaponRotationX: number;
-    gripOffset: number;
-    targetHeight: number;
-    firstPersonScale: number;
-  };
+  attachment: WeaponAttachmentConfig;
   specialAbility?: 'eruption';
 }
 
@@ -83,6 +91,183 @@ export const CHARACTER_CLASSES: readonly CharacterClassConfig[] = [
   },
 ];
 
+const CC0_DARK_FANTASY_SWORDS: readonly WeaponAssetConfig[] = [
+  {
+    id: 'chaos-katana', displayName: 'Chaos Katana', category: 'sword',
+    path: 'assets/weapons/dark-fantasy/chaos-katana.glb',
+    compatibleClasses: ['knight'],
+    description: 'A curved shadow-forged blade from the CC0 Dark Fantasy Boss Weapons pack.',
+    rarity: 'Epic', handedness: 'one-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.12, attackSpeed: 1.05, reach: 1.12, animationStyle: 'sword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'x', gripEnd: 'max-x', targetHeight: 1.08, gripOffset: 0.16, firstPersonScale: 0.92 },
+  },
+  {
+    id: 'corrupted-greatsword', displayName: 'Corrupted Greatsword', category: 'greatsword',
+    path: 'assets/weapons/dark-fantasy/corrupted-greatsword.glb',
+    compatibleClasses: ['knight'],
+    description: 'A broad, dark greatsword. Uses the shared Knight sword animation set.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.2, attackSpeed: 0.84, reach: 1.24, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'max-y', targetHeight: 1.55, gripOffset: 0.19, firstPersonScale: 0.7 },
+  },
+  {
+    id: 'cracked-exile-blade', displayName: 'Cracked Exile Blade', category: 'sword',
+    path: 'assets/weapons/dark-fantasy/cracked-exile-blade.glb',
+    compatibleClasses: ['knight'],
+    description: 'A weathered, long-bladed exile sword from the CC0 weapon pack.',
+    rarity: 'Rare', handedness: 'one-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.14, attackSpeed: 0.96, reach: 1.16, animationStyle: 'sword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'max-y', targetHeight: 1.24, gripOffset: 0.16, firstPersonScale: 0.88 },
+  },
+  {
+    id: 'crimson-shadow-greatsword', displayName: 'Crimson Shadow Greatsword', category: 'greatsword',
+    path: 'assets/weapons/dark-fantasy/crimson-shadow-greatsword.glb',
+    compatibleClasses: ['knight'],
+    description: 'A red-inlaid greatsword with a striking dark silhouette.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.22, attackSpeed: 0.82, reach: 1.27, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'max-y', targetHeight: 1.58, gripOffset: 0.19, firstPersonScale: 0.68 },
+  },
+  {
+    id: 'cursed-claymore', displayName: 'Cursed Claymore', category: 'greatsword',
+    path: 'assets/weapons/dark-fantasy/cursed-claymore.glb',
+    compatibleClasses: ['knight'],
+    description: 'A broad, rune-marked claymore with luminous red details in its source material.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.24, attackSpeed: 0.8, reach: 1.26, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'max-y', targetHeight: 1.52, gripOffset: 0.19, firstPersonScale: 0.7 },
+  },
+  {
+    id: 'death-goddess-blade', displayName: 'Death Goddess Blade', category: 'sword',
+    path: 'assets/weapons/dark-fantasy/death-goddess-blade.glb',
+    compatibleClasses: ['knight'],
+    description: 'A long, distinctive fantasy blade with a decorated hilt.',
+    rarity: 'Epic', handedness: 'one-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.18, attackSpeed: 0.92, reach: 1.2, animationStyle: 'sword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'z', gripEnd: 'max-z', targetHeight: 1.42, gripOffset: 0.17, firstPersonScale: 0.8 },
+  },
+  {
+    id: 'exile-sword', displayName: 'Exile Sword', category: 'sword',
+    path: 'assets/weapons/dark-fantasy/exile-sword.glb',
+    compatibleClasses: ['knight'],
+    description: 'A restrained, dark-steel sword from the CC0 weapon pack.',
+    rarity: 'Rare', handedness: 'one-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.12, attackSpeed: 0.98, reach: 1.12, animationStyle: 'sword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'max-y', targetHeight: 1.08, gripOffset: 0.16, firstPersonScale: 0.92 },
+  },
+  {
+    id: 'moonlight-greatsword', displayName: 'Moonlight Greatsword', category: 'greatsword',
+    path: 'assets/weapons/dark-fantasy/moonlight-greatsword.glb',
+    compatibleClasses: ['knight'],
+    description: 'A bright, ornate greatsword with blue accents in its source materials.',
+    rarity: 'Legendary', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.25, attackSpeed: 0.82, reach: 1.28, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'max-y', targetHeight: 1.6, gripOffset: 0.2, firstPersonScale: 0.68 },
+  },
+  {
+    id: 'rusted-estoc', displayName: 'Rusted Estoc', category: 'sword',
+    path: 'assets/weapons/dark-fantasy/rusted-estoc.glb',
+    compatibleClasses: ['knight'],
+    description: 'A narrow thrusting sword with a weathered metal finish.',
+    rarity: 'Rare', handedness: 'one-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.1, attackSpeed: 1.02, reach: 1.18, animationStyle: 'sword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'x', gripEnd: 'min-x', targetHeight: 1.08, gripOffset: 0.16, firstPersonScale: 0.9 },
+  },
+  {
+    id: 'tomb-lord-sword', displayName: 'Tomb Lord Sword', category: 'sword',
+    path: 'assets/weapons/dark-fantasy/tomb-lord-sword.glb',
+    compatibleClasses: ['knight'],
+    description: 'A long, weathered sword with a skeletal pommel and dark steel.',
+    rarity: 'Epic', handedness: 'one-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.16, attackSpeed: 0.92, reach: 1.22, animationStyle: 'sword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'max-y', targetHeight: 1.52, gripOffset: 0.17, firstPersonScale: 0.78 },
+  },
+  {
+    id: 'void-shadow-greatsword', displayName: 'Void Shadow Greatsword', category: 'greatsword',
+    path: 'assets/weapons/dark-fantasy/void-shadow-greatsword.glb',
+    compatibleClasses: ['knight'],
+    description: 'A black greatsword with vivid blue void detailing in its source materials.',
+    rarity: 'Legendary', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.26, attackSpeed: 0.8, reach: 1.3, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'max-y', targetHeight: 1.58, gripOffset: 0.2, firstPersonScale: 0.68 },
+  },
+];
+
+const ANIME_WEAPONS: readonly WeaponAssetConfig[] = [
+  {
+    id: 'radiant-feather-greatsword', displayName: 'Radiant Feather Greatsword',
+    path: 'assets/weapons/anime/anime-greatsword-kit.glb', meshNamePrefix: 'WG',
+    category: 'greatsword', compatibleClasses: ['knight'],
+    description: 'A winged anime greatsword from the CC0 Anime Greatsword Kit.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.2, attackSpeed: 0.84, reach: 1.25, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'min-y', targetHeight: 1.65, gripOffset: 0.19, firstPersonScale: 0.68 },
+  },
+  {
+    id: 'mech-hub-greatsword', displayName: 'Mech Hub Greatsword',
+    path: 'assets/weapons/anime/anime-greatsword-kit.glb', meshNamePrefix: 'GC',
+    category: 'greatsword', compatibleClasses: ['knight'],
+    description: 'A mechanical anime greatsword from the CC0 Anime Greatsword Kit.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.22, attackSpeed: 0.82, reach: 1.25, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'min-y', targetHeight: 1.65, gripOffset: 0.19, firstPersonScale: 0.68 },
+  },
+  {
+    id: 'crimson-cleaver-greatsword', displayName: 'Crimson Cleaver Greatsword',
+    path: 'assets/weapons/anime/anime-greatsword-kit.glb', meshNamePrefix: 'BR',
+    category: 'greatsword', compatibleClasses: ['knight'],
+    description: 'A crimson anime greatsword from the CC0 Anime Greatsword Kit.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.24, attackSpeed: 0.8, reach: 1.27, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'min-y', targetHeight: 1.65, gripOffset: 0.19, firstPersonScale: 0.68 },
+  },
+  {
+    id: 'crystal-leaf-greatsword', displayName: 'Crystal Leaf Greatsword',
+    path: 'assets/weapons/anime/anime-greatsword-kit.glb', meshNamePrefix: 'WB',
+    category: 'greatsword', compatibleClasses: ['knight'],
+    description: 'A crystal-inlaid anime greatsword from the CC0 Anime Greatsword Kit.',
+    rarity: 'Legendary', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.25, attackSpeed: 0.82, reach: 1.26, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'min-y', targetHeight: 1.65, gripOffset: 0.19, firstPersonScale: 0.68 },
+  },
+  {
+    id: 'amber-crescent-axe', displayName: 'Amber Crescent Axe',
+    path: 'assets/weapons/anime/anime-axe-kit.glb', meshNamePrefix: 'AXE',
+    category: 'axe', compatibleClasses: ['knight'],
+    description: 'A crescent-bladed anime axe from the CC0 Anime Axe Kit.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.2, attackSpeed: 0.86, reach: 1.2, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'min-y', targetHeight: 1.58, gripOffset: 0.19, firstPersonScale: 0.7 },
+  },
+  {
+    id: 'halo-wing-axe', displayName: 'Halo Wing Axe',
+    path: 'assets/weapons/anime/anime-axe-kit.glb', meshNamePrefix: 'AXH',
+    category: 'axe', compatibleClasses: ['knight'],
+    description: 'A winged anime axe from the CC0 Anime Axe Kit.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.22, attackSpeed: 0.84, reach: 1.22, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'min-y', targetHeight: 1.58, gripOffset: 0.19, firstPersonScale: 0.7 },
+  },
+  {
+    id: 'machine-hub-axe', displayName: 'Machine Hub Axe',
+    path: 'assets/weapons/anime/anime-axe-kit.glb', meshNamePrefix: 'AXM',
+    category: 'axe', compatibleClasses: ['knight'],
+    description: 'A mechanical anime axe from the CC0 Anime Axe Kit.',
+    rarity: 'Epic', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.24, attackSpeed: 0.82, reach: 1.22, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'min-y', targetHeight: 1.58, gripOffset: 0.19, firstPersonScale: 0.7 },
+  },
+  {
+    id: 'dusk-serrated-axe', displayName: 'Dusk Serrated Axe',
+    path: 'assets/weapons/anime/anime-axe-kit.glb', meshNamePrefix: 'AXD',
+    category: 'axe', compatibleClasses: ['knight'],
+    description: 'A serrated anime axe from the CC0 Anime Axe Kit.',
+    rarity: 'Legendary', handedness: 'two-handed', twoHandGripSupported: false,
+    damageMultiplier: 1.26, attackSpeed: 0.8, reach: 1.24, animationStyle: 'greatsword',
+    attachment: { socketName: 'hand_R', lengthAxis: 'y', gripEnd: 'min-y', targetHeight: 1.58, gripOffset: 0.19, firstPersonScale: 0.7 },
+  },
+];
+
 export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
   Broadsword: {
     id: 'broadsword',
@@ -92,6 +277,9 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
     category: 'sword',
     compatibleClasses: ['knight'],
     description: 'A balanced steel blade suited to the Knight sword set.',
+    rarity: 'Common',
+    handedness: 'one-handed',
+    twoHandGripSupported: false,
     damageMultiplier: 1.15,
     attackSpeed: 1,
     reach: 1.05,
@@ -101,7 +289,6 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
       targetHeight: 0.85,
       gripEnd: 'min-z',
       lengthAxis: 'z',
-      weaponRotationX: -Math.PI / 2,
       gripOffset: 0.152,
       firstPersonScale: 1,
     },
@@ -114,6 +301,9 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
     category: 'sword',
     compatibleClasses: ['knight'],
     description: 'An engraved one-handed blade using the existing sword attack set.',
+    rarity: 'Rare',
+    handedness: 'one-handed',
+    twoHandGripSupported: false,
     damageMultiplier: 1.28,
     attackSpeed: 0.92,
     reach: 1.12,
@@ -123,7 +313,6 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
       targetHeight: 1.05,
       gripEnd: 'max-z',
       lengthAxis: 'z',
-      weaponRotationX: Math.PI / 2,
       gripOffset: 0.168,
       firstPersonScale: 1,
     },
@@ -136,6 +325,9 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
     category: 'dagger',
     compatibleClasses: ['knight'],
     description: 'A short blade. The shared Knight sword animations are used; no dual-dagger style is claimed.',
+    rarity: 'Common',
+    handedness: 'one-handed',
+    twoHandGripSupported: false,
     damageMultiplier: 0.9,
     attackSpeed: 1,
     reach: 0.72,
@@ -145,7 +337,6 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
       targetHeight: 0.68,
       gripEnd: 'min-z',
       lengthAxis: 'z',
-      weaponRotationX: -Math.PI / 2,
       gripOffset: 0.109,
       firstPersonScale: 1,
     },
@@ -158,6 +349,9 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
     category: 'staff',
     compatibleClasses: ['mage'],
     description: 'The Elf Mage focus; enables the implemented arcane bolt.',
+    rarity: 'Rare',
+    handedness: 'one-handed',
+    twoHandGripSupported: false,
     damageMultiplier: 1.1,
     attackSpeed: 1,
     reach: 1.18,
@@ -167,7 +361,6 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
       targetHeight: 1.18,
       gripEnd: 'min-y',
       lengthAxis: 'y',
-      weaponRotationX: 0,
       gripOffset: 0,
       firstPersonScale: 0.45,
     },
@@ -180,6 +373,9 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
     category: 'sword',
     compatibleClasses: ['knight'],
     description: 'A slender one-handed sword from the CC0 Dark Fantasy Boss Weapons pack.',
+    rarity: 'Epic',
+    handedness: 'one-handed',
+    twoHandGripSupported: false,
     damageMultiplier: 1.08,
     attackSpeed: 0.96,
     reach: 1.1,
@@ -189,7 +385,6 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
       targetHeight: 1.12,
       gripEnd: 'min-z',
       lengthAxis: 'z',
-      weaponRotationX: -Math.PI / 2,
       gripOffset: 0.18,
       firstPersonScale: 0.92,
     },
@@ -202,6 +397,9 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
     category: 'greatsword',
     compatibleClasses: ['knight'],
     description: 'Colossal Rusted Greatsword, scaled as the Knight signature Buster Sword. Uses the existing sword clips.',
+    rarity: 'Legendary',
+    handedness: 'two-handed',
+    twoHandGripSupported: false,
     damageMultiplier: 1,
     attackSpeed: 0.8,
     reach: 1.3,
@@ -211,12 +409,13 @@ export const EQUIPPABLE_WEAPONS: Readonly<Record<string, WeaponAssetConfig>> = {
       targetHeight: 1.8,
       gripEnd: 'min-z',
       lengthAxis: 'z',
-      weaponRotationX: -Math.PI / 2,
       gripOffset: 0.22,
       firstPersonScale: 0.58,
     },
     specialAbility: 'eruption',
   },
+  ...Object.fromEntries(CC0_DARK_FANTASY_SWORDS.map((weapon) => [weapon.displayName, weapon])),
+  ...Object.fromEntries(ANIME_WEAPONS.map((weapon) => [weapon.displayName, weapon])),
 };
 
 export const WEAPON_BY_ID: Readonly<Record<string, WeaponAssetConfig>> = Object.fromEntries(

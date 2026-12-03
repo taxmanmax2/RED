@@ -6,6 +6,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { retargetClip } from 'three/addons/utils/SkeletonUtils.js';
 import { PATCH_ANIMATED_KNIGHT } from './actors/CharacterAssetConfig';
 import { EQUIPPABLE_WEAPONS } from './player/WeaponConfig';
+import { createWeaponMount } from './player/WeaponMount';
 import './animation-preview.css';
 
 type ViewName = 'front' | 'side' | 'back';
@@ -452,20 +453,7 @@ function setCamera(view: ViewName): void {
 
 function createWeaponRoot(loaded: GLTF): THREE.Group {
   const config = EQUIPPABLE_WEAPONS.Broadsword;
-  const { attachment } = config;
-  const bounds = new THREE.Box3().setFromObject(loaded.scene);
-  const size = bounds.getSize(new THREE.Vector3());
-  const center = bounds.getCenter(new THREE.Vector3());
-  const length = size.z;
-  if (!Number.isFinite(length) || length <= 0) throw new Error('Broadsword asset has invalid length bounds.');
-  const gripZ = attachment.gripEnd === 'min-z' ? bounds.min.z : bounds.max.z;
-  loaded.scene.position.set(-center.x, -center.y, -gripZ);
-  const root = new THREE.Group();
-  root.rotation.x = attachment.weaponRotationX;
-  root.scale.setScalar(attachment.targetHeight / length);
-  root.position.y = attachment.gripOffset;
-  root.add(loaded.scene);
-  return root;
+  return createWeaponMount(loaded.scene, config.attachment).root;
 }
 
 async function loadKnight(): Promise<void> {

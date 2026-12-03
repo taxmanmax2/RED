@@ -397,3 +397,30 @@ At `0.85 m`, sampled minimum blade-tip heights were approximately `+0.181 m` idl
 - `npm run build` passed from the actual application root with the existing large-chunk warning. `git diff --check` passed.
 
 The implementation does not change combat rules, character selection, save format, or the Knight rig. Do not treat the forward Roll floor intersection or the untested combat/persistence cases above as verified.
+
+## Follow-up: CC0 sword selection integration
+
+The application root is `RED-restore/RED-main/RED/`. The public game now includes 13 CC0 GLBs from the inspected pack: `absolute-shadow-sword.glb`, `chaos-katana.glb`, `colossal-rusted-greatsword.glb`, `corrupted-greatsword.glb`, `cracked-exile-blade.glb`, `crimson-shadow-greatsword.glb`, `cursed-claymore.glb`, `death-goddess-blade.glb`, `exile-sword.glb`, `moonlight-greatsword.glb`, `rusted-estoc.glb`, `tomb-lord-sword.glb`, and `void-shadow-greatsword.glb`. The original 519 MB archive remains untouched; the other 13 designs were not copied. The included `public/assets/weapons/dark-fantasy/LICENSE-CC0.txt` and manifest record the source and redistribution rights.
+
+The Knight's character-creation menu lists the 11 newly selectable swords alongside the existing Absolute Shadow Sword, Colossal Rusted Greatsword, and legacy equipment. Selecting an item routes the selection to the character preview and loads the selected model into an interactive Three.js preview with drag rotation. Model-specific attachment-axis, grip-end, and scale settings use a shared normalization helper in gameplay and the character preview. New saves receive the compatible Knight inventory; save normalization preserves valid selections. New greatswords are tagged two-handed, but **do not have a second-hand grip** and use the shared existing Knight sword animations. Their attachment orientations and complete combat behavior are not yet visually validated, so this is not evidence of a finished two-handed weapon system.
+
+The four anime greatswords and four anime axes from separate source archives remain explicitly displayed as locked because their redistribution license is unverified. No axes were integrated. Dwarf is a heritage selection on the existing Knight setup, not a separate playable Dwarf class; there is no Dwarf axe combat or animation implementation. Paladin and shield equipment remain unavailable.
+
+### Browser and build verification for this follow-up
+
+- **PASS, character-selection browser check:** the default Broadsword preview reached its ready state; selecting Moonlight Greatsword changed the selected name and preview to `Moonlight Greatsword · drag to rotate`. Its public GLB returned HTTP 200.
+- **PASS, actual-game equipment browser check:** started a Knight with Moonlight Greatsword, then equipped Exile Sword, Broadsword, Buster Sword, and Exile Sword again through the Gear UI. Each was marked `EQUIPPED`; the downloaded GLBs returned HTTP 200. After reload and Continue, Exile Sword remained equipped. The browser reported no console errors, page errors, or failed requests.
+- **PASS, license gate display:** all four unlicensed anime greatswords were visible as `LOCKED · LICENSE NOT VERIFIED`; selecting Dwarf heritage also displayed all four unlicensed axes with the same locked status.
+- **NOT VERIFIED:** visual hand grip/orientation during movement or attacks, enemy damage, performance/memory behavior after extensive switching, or GitHub Pages deployment. The equipment browser test established that the gameplay equip path loaded and equipped the models, but did not visually inspect the hand attachment or prove combat contact behavior.
+- **PASS, build:** `npm run build` from the application root completed TypeScript and Vite production builds; the output contains all 13 dark-fantasy GLBs. Vite reports its existing large-chunk warning.
+
+## Follow-up: anime weapon licensing and selection
+
+The earlier audit treated the Anime Greatsword Kit and Anime Axe Kit as uncleared because their local FBX archives did not contain license statements. The official FreeGameUI listings were subsequently checked and both explicitly declare CC0 1.0: [Anime Greatsword Kit](https://3d.freegameui.net/en/models/anime-greatsword-kit) and [Anime Axe Kit](https://3d.freegameui.net/en/models/anime-axe-kit). This supersedes the earlier unverified-license and locked-status conclusions. The package does not identify an original author.
+
+The public app now includes byte-identical copies of the inspected aggregate GLBs at `RED-restore/RED-main/RED/public/assets/weapons/anime/anime-greatsword-kit.glb` (5,552,624 bytes) and `RED-restore/RED-main/RED/public/assets/weapons/anime/anime-axe-kit.glb` (4,817,604 bytes). The greatsword bundle has 119 component meshes, 13 materials, 33,202 vertices / 22,472 triangles, embedded 1K/2K images, and no skeleton or clips. The axe bundle has 183 component meshes, eight materials, 32,101 vertices / 25,040 triangles, embedded 1K images, and no skeleton or clips. Both keep their original GLB materials and embedded texture/emissive data.
+
+All eight variants are selectable by Knight: Radiant Feather (`WB`), Mech Hub (`GC`), Crimson Cleaver (`BR`), Crystal Leaf (`WG`), Amber Crescent (`AXE`), Halo Wing (`AXH`), Machine Hub (`AXM`), and Dusk Serrated (`AXD`). Runtime and preview discard unselected component meshes before fitting the model, so each choice mounts and renders as an individual weapon. They use the existing Knight melee animation, damage, and weapon-sweep pipeline; no new animation clips, bow combat, or second-hand grip were added. Attachment scale/orientation during live movement and attacks remains unverified.
+
+- **PASS, build:** `npm run build` from `RED-restore/RED-main/RED` completed TypeScript and Vite production builds with the existing large-chunk warning.
+- **NOT VERIFIED:** in-browser rendering, visual grip placement during attacks, and hit registration using each anime variant. The prior browser checks covered only the existing/dark-fantasy sword equipment.

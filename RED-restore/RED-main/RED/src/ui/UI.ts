@@ -16,6 +16,7 @@ import {
   getWeaponAssetConfig,
   type WeaponAssetConfig,
 } from '../player/WeaponConfig';
+import { WeaponPreview } from './WeaponPreview';
 
 export interface UIActions {
   start: (race: Race, name: string, characterClass: CharacterClass, weapon: string) => void;
@@ -100,6 +101,8 @@ export class UI {
   private panelTrigger: HTMLElement | null = null;
   private panelSnapshot = '';
   private menuTransitionTimeout = 0;
+  private weaponPreview: WeaponPreview | null = null;
+  private previewWeaponName: string | null = null;
   private graphicsQuality: GraphicsQuality = 'high';
   private readonly buttons = new Map<string, HTMLButtonElement[]>();
   private readonly onRootClick = (event: MouseEvent): void => this.handleClick(event);
@@ -151,6 +154,9 @@ export class UI {
     window.clearTimeout(this.toastTimeout);
     window.clearTimeout(this.panelCloseTimeout);
     window.clearTimeout(this.menuTransitionTimeout);
+    this.weaponPreview?.dispose();
+    this.weaponPreview = null;
+    this.previewWeaponName = null;
     this.root.removeEventListener('click', this.onRootClick);
     this.root.removeEventListener('change', this.onRootChange);
     this.root.removeEventListener('pointerdown', this.onRootPointerDown);
@@ -167,6 +173,9 @@ export class UI {
   }
 
   private renderMenu(save: CharacterData | null): void {
+    this.weaponPreview?.dispose();
+    this.weaponPreview = null;
+    this.previewWeaponName = null;
     this.menu.innerHTML = `
       <div class="menu-layout">
         <header class="menu-brand" aria-label="R.E.D. Realm of Eternal Dragons">
@@ -198,6 +207,7 @@ export class UI {
           <section class="race-details" id="race-details" aria-live="polite"></section>
           <div class="section-heading"><span>03</span><span>CHOOSE YOUR WEAPON</span><i></i></div>
           <div class="weapon-gallery" id="weapon-gallery" role="group" aria-label="Weapons available to this class"></div>
+          <div class="weapon-locked-list" id="weapon-locked-list" aria-live="polite"></div>
           <section class="weapon-details" id="weapon-details" aria-live="polite"></section>
           <div class="creation-row">
             <label class="name-field" for="character-name"><span>04</span> NAME YOUR WAYFARER
@@ -264,8 +274,9 @@ export class UI {
   private renderWeaponGallery(): void {
     const gallery = this.menu.querySelector<HTMLElement>('#weapon-gallery');
     const details = this.menu.querySelector<HTMLElement>('#weapon-details');
+    const lockedList = this.menu.querySelector<HTMLElement>('#weapon-locked-list');
     const selection = this.menu.querySelector<HTMLElement>('#preview-selection');
-    if (!gallery || !details || !selection) return;
+    if (!gallery || !details || !lockedList || !selection) return;
     const weapons = getPlayableWeapons(this.selectedClass, this.selectedRace);
     if (!weapons.some((weapon) => weapon.displayName === this.selectedWeapon)) {
       this.selectedWeapon = weapons[0]?.displayName ?? getDefaultWeapon(this.selectedClass, this.selectedRace);
@@ -273,22 +284,43 @@ export class UI {
     gallery.innerHTML = weapons.length
       ? weapons.map((weapon) => `
         <button type="button" class="weapon-card ${weapon.displayName === this.selectedWeapon ? 'selected' : ''}" data-weapon="${this.escape(weapon.displayName)}" aria-pressed="${weapon.displayName === this.selectedWeapon}">
-          <img src="${this.escape(this.assetUrl(weapon.previewImage))}" alt="${this.escape(weapon.displayName)}" loading="lazy">
-          <span><strong>${this.escape(weapon.displayName)}</strong><small>${this.escape(weapon.category.toUpperCase())}</small></span>
+          <span class="weapon-card-mark" aria-hidden="true">${weapon.handedness === 'two-handed' ? 'Ⅱ' : 'Ⅰ'}</span>
+          <span><strong>${this.escape(weapon.displayName)}</strong><small>${this.escape(weapon.rarity.toUpperCase())} · ${this.escape(weapon.category.toUpperCase())}</small></span>
         </button>`).join('')
       : '<p class="weapon-empty">No weapons are available for this class and heritage.</p>';
     const selected = weapons.find((weapon) => weapon.displayName === this.selectedWeapon);
-    details.innerHTML = selected ? this.weaponDescription(selected) : '';
+    const selectedName = selected?.displayName ?? null;
+    if (selectedName !== this.previewWeaponName) {
+      this.weaponPreview?.dispose();
+      this.weaponPreview = null;
+      details.innerHTML = selected ? this.weaponDescription(selected) : '';
+      this.previewWeaponName = selectedName;
+      if (selected) {
+        const previewCanvas = details.querySelector<HTMLCanvasElement>('#weapon-preview-canvas');
+        const previewStatus = details.querySelector<HTMLElement>('#weapon-model-status');
+        if (!previewCanvas || !previewStatus) throw new Error('Weapon selection is missing its 3D preview elements.');
+        this.weaponPreview = new WeaponPreview(previewCanvas, previewStatus);
+      }
+    }
+    lockedList.innerHTML = '';
+    this.weaponPreview?.setWeapon(
+      selected ? this.assetUrl(selected.path) : null,
+      selected?.displayName,
+      selected?.meshNamePrefix,
+    );
     selection.textContent = `${this.selectedClass.toUpperCase()} · ${this.selectedWeapon.toUpperCase()}`;
   }
 
   private weaponDescription(weapon: WeaponAssetConfig): string {
     return `
-      <img src="${this.escape(this.assetUrl(weapon.previewImage))}" alt="" loading="lazy">
+      <figure class="weapon-preview-frame">
+        <canvas id="weapon-preview-canvas" aria-label="Interactive 3D preview of ${this.escape(weapon.displayName)}"></canvas>
+        <figcaption id="weapon-model-status">Loading 3D preview…</figcaption>
+      </figure>
       <div class="weapon-description">
-        <span>${this.escape(weapon.category.toUpperCase())} · ${this.escape(weapon.animationStyle.toUpperCase())}</span>
+        <span>${this.escape(weapon.rarity.toUpperCase())} · ${this.escape(weapon.category.toUpperCase())} · ${weapon.handedness.toUpperCase()}</span>
         <strong>${this.escape(weapon.displayName)}</strong>
-        <p>${this.escape(weapon.description)}</p>
+        <p>${this.escape(weapon.description)}${weapon.handedness === 'two-handed' ? ' Shared one-hand animations; second-hand grip is not rigged.' : ''}</p>
         <div class="weapon-stats">
           <span>DAMAGE <b>×${weapon.damageMultiplier.toFixed(2)}</b></span>
           <span>ATTACK SPEED <b>${weapon.attackSpeed.toFixed(2)}×</b></span>
@@ -453,6 +485,9 @@ export class UI {
 
   startGame(character: CharacterData): void {
     this.currentCharacter = character;
+    this.weaponPreview?.dispose();
+    this.weaponPreview = null;
+    this.previewWeaponName = null;
     this.menu.classList.add('is-leaving');
     window.clearTimeout(this.menuTransitionTimeout);
     this.menuTransitionTimeout = window.setTimeout(() => this.menu.classList.add('hidden'), 420);
