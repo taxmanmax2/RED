@@ -424,3 +424,23 @@ All eight variants are selectable by Knight: Radiant Feather (`WB`), Mech Hub (`
 
 - **PASS, build:** `npm run build` from `RED-restore/RED-main/RED` completed TypeScript and Vite production builds with the existing large-chunk warning.
 - **NOT VERIFIED:** in-browser rendering, visual grip placement during attacks, and hit registration using each anime variant. The prior browser checks covered only the existing/dark-fantasy sword equipment.
+
+## Follow-up: playable Dwarf uses the imported Grab3D rig
+
+The Dwarf asset selected for runtime is the existing rigged source file `source-assets/third-party/grab3d/dwarf/dwarf-rigged.glb` (14,249,348 bytes). The separate `source-assets/noobozkurt-dark-fantasy-weapons/dwarf (1).glb` is a static 800k-triangle visual reference and is not used. The runtime derivative is `RED-restore/RED-main/RED/public/assets/characters/races/dwarf-rigged-75k.glb` (5,956,536 bytes), produced from the rigged source with glTF Transform simplification to 75k triangles and MikkTSpace tangent generation. The original source GLB and its CC0 license/manifest remain unchanged.
+
+The runtime derivative retains one skinned mesh, the 24-joint `Hips`/`RightHand` skeleton, the embedded 2048px base-color, normal, and metallic-roughness JPEG maps, and both source clips (`walk`, `run`). Runtime scales it to 1.4m and maps `walk`, `run`, and `sprint` to those clips. Equipment configured for `hand_R` is routed to the asset's `RightHand` bone. The menu preview and gameplay Player now consume the same `GRAB3D_DWARF` configuration. New-game creation, save restore/Continue, and floor transitions all retain the character race; no alternate Dwarf actor path is selected. The source places its skinned mesh under an `Armature` node scaled to 0.01, which glTF Transform's validator reports as `NODE_SKINNED_MESH_NON_ROOT`; this same hierarchy is in the original GLB. Flattening introduces a skin-local-transform warning, so the verified Three.js-compatible source hierarchy is preserved.
+
+The procedural Dwarf remains available in the generic `createCharacterRig` factory, but it is no longer constructed for the playable Dwarf: the Dwarf config explicitly disables procedural fallback and `Player` begins with an empty rig container until the GLB is accepted. If the GLB fails to load or validate, an error is logged and the placeholder is not shown. Human and Elf paths keep their prior behavior.
+
+Compatibility limits are explicit. Grab3D's `Hips`, `LeftArm`, `RightHand`, etc. hierarchy differs in naming and proportions from the Knight's lowercase `pelvis`/`hand_R` skeleton. The asset's own `walk` and `run` clips target its own skeleton and are used directly; the Knight animation library is not retargeted onto it. It has no authored idle, attack, block, dodge, hit, or death clips. Idle leaves the imported rig at its rest pose; code-driven hit recoil still runs through `GLTFCharacterRig`; attacks retain legacy melee target selection instead of requiring a nonexistent animated blade sweep. The imported axe can mount to `RightHand`, but its two-handed grip is not rigged and no second hand is attached.
+
+### Browser and build verification
+
+- **PASS, selection preview:** selected Dwarf in Chromium; the preview requested `dwarf-rigged-75k.glb` with HTTP 200. No console/page errors or failed requests occurred.
+- **PASS, new game and equipment:** started as Dwarf with Dusk Serrated Axe selected. The Dwarf GLB and anime axe kit returned HTTP 200; F8 reported `Weapon sweep: hand_R blade ready` after the import/attachment completed.
+- **PASS, attack input:** a canvas attack reached the Dwarf's `WINDUP` state and exposed a timed hit window while the axe pose remained available. The hub had no target in range, so enemy damage/hit registration was not established.
+- **PASS, movement:** F8 reported `PLAYER GROUNDED AND MOVING`, `movement state requested: Walk`, and the Player position advanced from the initial spawn during held forward input.
+- **PASS, save and Continue:** opened a fresh page in the same browser context, observed `Continue ... Wayfarer · Dwarf`, continued, and the gameplay HUD reported `DWARF`; the Dwarf GLB was requested again with HTTP 200.
+- **NOT VERIFIED, pixels/visual grip:** headless Chromium's screenshot operation timed out and direct WebGL `readPixels` returned a blank buffer, so pixel-level inspection of face/armor appearance, ground contact, and axe grip could not be completed. Runtime GLTF construction succeeded without fallback or console errors, but this is not a visual screenshot review.
+- **PASS, build:** `npm run build` from `RED-restore/RED-main/RED` completed TypeScript and Vite production builds; only the project's existing large-chunk warning remains.

@@ -65,6 +65,9 @@ interface GameUIState {
   tyrannosaurusTestActive: boolean;
   eruptionCharge: number;
   eruptionCooldownRemaining: number;
+  supportsHeavyAttack: boolean;
+  canCastArcane: boolean;
+  eruptionAvailable: boolean;
   boss?: {
     id: string;
     name: string;
@@ -73,6 +76,43 @@ interface GameUIState {
     phase: number;
     visualStatus: string;
   };
+}
+
+interface MobileControlSettings {
+  scale: number;
+  joystickSize: number;
+  buttonSize: number;
+  opacity: number;
+  leftHanded: boolean;
+  labels: boolean;
+}
+
+const MOBILE_CONTROLS_STORAGE_KEY = 'red-mobile-controls-v1';
+const DEFAULT_MOBILE_CONTROLS: MobileControlSettings = {
+  scale: 1,
+  joystickSize: 112,
+  buttonSize: 56,
+  opacity: 0.88,
+  leftHanded: false,
+  labels: true,
+};
+
+function loadMobileControlSettings(): MobileControlSettings {
+  try {
+    const stored = localStorage.getItem(MOBILE_CONTROLS_STORAGE_KEY);
+    if (!stored) return { ...DEFAULT_MOBILE_CONTROLS };
+    const value = JSON.parse(stored) as Partial<MobileControlSettings>;
+    return {
+      scale: typeof value.scale === 'number' ? Math.min(1.3, Math.max(0.75, value.scale)) : DEFAULT_MOBILE_CONTROLS.scale,
+      joystickSize: typeof value.joystickSize === 'number' ? Math.min(152, Math.max(84, value.joystickSize)) : DEFAULT_MOBILE_CONTROLS.joystickSize,
+      buttonSize: typeof value.buttonSize === 'number' ? Math.min(76, Math.max(44, value.buttonSize)) : DEFAULT_MOBILE_CONTROLS.buttonSize,
+      opacity: typeof value.opacity === 'number' ? Math.min(1, Math.max(0.35, value.opacity)) : DEFAULT_MOBILE_CONTROLS.opacity,
+      leftHanded: value.leftHanded === true,
+      labels: value.labels !== false,
+    };
+  } catch {
+    return { ...DEFAULT_MOBILE_CONTROLS };
+  }
 }
 
 const GAME_PANELS: Array<{ id: GamePanelName; label: string; icon: string }> = [
@@ -104,13 +144,18 @@ export class UI {
   private weaponPreview: WeaponPreview | null = null;
   private previewWeaponName: string | null = null;
   private graphicsQuality: GraphicsQuality = 'high';
+  private mobileControlSettings = loadMobileControlSettings();
+  private mobileControlsKey = '';
+  private readonly heldPointers = new Map<number, 'block' | 'sprint'>();
   private readonly buttons = new Map<string, HTMLButtonElement[]>();
   private readonly onRootClick = (event: MouseEvent): void => this.handleClick(event);
   private readonly onRootChange = (event: Event): void => this.handleChange(event);
+  private readonly onRootInput = (event: Event): void => this.handleChange(event);
   private readonly onRootPointerDown = (event: PointerEvent): void => this.handlePointerDown(event);
-  private readonly onGlobalPointerEnd = (): void => {
-    this.actions.setBlocking(false);
-    this.actions.setSprinting(false);
+  private readonly onGlobalPointerEnd = (event: PointerEvent): void => this.releaseHeldPointer(event.pointerId);
+  private readonly onGlobalBlur = (): void => this.releaseHeldControls();
+  private readonly onVisibilityChange = (): void => {
+    if (document.visibilityState !== 'visible') this.releaseHeldControls();
   };
   private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && this.activePanel) {
@@ -144,9 +189,14 @@ export class UI {
     this.menu.classList.add('hidden');
     this.root.addEventListener('click', this.onRootClick);
     this.root.addEventListener('change', this.onRootChange);
+    this.root.addEventListener('input', this.onRootInput);
     this.root.addEventListener('pointerdown', this.onRootPointerDown);
     window.addEventListener('pointerup', this.onGlobalPointerEnd);
     window.addEventListener('pointercancel', this.onGlobalPointerEnd);
+    window.addEventListener('blur', this.onGlobalBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+    window.addEventListener('resize', this.applyMobileControlSettings);
+    window.addEventListener('orientationchange', this.applyMobileControlSettings);
     window.addEventListener('keydown', this.onGlobalKeyDown);
   }
 
@@ -159,12 +209,16 @@ export class UI {
     this.previewWeaponName = null;
     this.root.removeEventListener('click', this.onRootClick);
     this.root.removeEventListener('change', this.onRootChange);
+    this.root.removeEventListener('input', this.onRootInput);
     this.root.removeEventListener('pointerdown', this.onRootPointerDown);
     window.removeEventListener('pointerup', this.onGlobalPointerEnd);
     window.removeEventListener('pointercancel', this.onGlobalPointerEnd);
+    window.removeEventListener('blur', this.onGlobalBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    window.removeEventListener('resize', this.applyMobileControlSettings);
+    window.removeEventListener('orientationchange', this.applyMobileControlSettings);
     window.removeEventListener('keydown', this.onGlobalKeyDown);
-    this.actions.setBlocking(false);
-    this.actions.setSprinting(false);
+    this.releaseHeldControls();
     this.menu.remove();
     this.hud.remove();
     this.toast.remove();
@@ -459,6 +513,22 @@ export class UI {
 
   private handleChange(event: Event): void {
     const target = event.target;
+    if (target instanceof HTMLInputElement && target.dataset.mobileSetting) {
+      const setting = target.dataset.mobileSetting as keyof MobileControlSettings;
+      if (setting === 'leftHanded' || setting === 'labels') {
+        this.mobileControlSettings[setting] = target.checked;
+      } else {
+        const value = Number(target.value);
+        if (!Number.isFinite(value)) return;
+        if (setting === 'scale') this.mobileControlSettings.scale = value / 100;
+        else if (setting === 'joystickSize') this.mobileControlSettings.joystickSize = value;
+        else if (setting === 'buttonSize') this.mobileControlSettings.buttonSize = value;
+        else if (setting === 'opacity') this.mobileControlSettings.opacity = value / 100;
+      }
+      this.persistMobileControlSettings();
+      this.applyMobileControlSettings();
+      return;
+    }
     if (!(target instanceof HTMLSelectElement) || target.id !== 'graphics-quality') return;
     if (!isGraphicsQuality(target.value)) {
       target.value = this.graphicsQuality;
@@ -471,13 +541,59 @@ export class UI {
     const target = event.target as HTMLElement;
     if (target.closest('[data-action="block"]')) {
       event.preventDefault();
+      this.heldPointers.set(event.pointerId, 'block');
       this.actions.setBlocking(true);
     }
     if (target.closest('[data-action="sprint"]')) {
       event.preventDefault();
+      this.heldPointers.set(event.pointerId, 'sprint');
       this.actions.setSprinting(true);
     }
   }
+
+  private releaseHeldPointer(pointerId: number): void {
+    const action = this.heldPointers.get(pointerId);
+    if (!action) return;
+    this.heldPointers.delete(pointerId);
+    if (action === 'block' && ![...this.heldPointers.values()].includes('block')) this.actions.setBlocking(false);
+    if (action === 'sprint' && ![...this.heldPointers.values()].includes('sprint')) this.actions.setSprinting(false);
+  }
+
+  private releaseHeldControls(): void {
+    if ([...this.heldPointers.values()].includes('block')) this.actions.setBlocking(false);
+    if ([...this.heldPointers.values()].includes('sprint')) this.actions.setSprinting(false);
+    this.heldPointers.clear();
+  }
+
+  private persistMobileControlSettings(): void {
+    try {
+      localStorage.setItem(MOBILE_CONTROLS_STORAGE_KEY, JSON.stringify(this.mobileControlSettings));
+    } catch {
+      // Controls remain usable for the current session when storage is unavailable.
+    }
+  }
+
+  private readonly applyMobileControlSettings = (): void => {
+    const controls = this.hud.querySelector<HTMLElement>('#touch-controls');
+    if (controls) {
+      controls.classList.toggle('left-handed', this.mobileControlSettings.leftHanded);
+      controls.classList.toggle('hide-labels', !this.mobileControlSettings.labels);
+    }
+    this.hud.style.setProperty('--mobile-hud-scale', String(this.mobileControlSettings.scale));
+    this.hud.style.setProperty('--mobile-joystick-size', `${this.mobileControlSettings.joystickSize}px`);
+    this.hud.style.setProperty('--mobile-button-size', `${this.mobileControlSettings.buttonSize}px`);
+    this.hud.style.setProperty('--mobile-control-opacity', String(this.mobileControlSettings.opacity));
+    const values: Array<[string, string]> = [
+      ['#mobile-hud-scale-value', `${Math.round(this.mobileControlSettings.scale * 100)}%`],
+      ['#mobile-joystick-size-value', `${this.mobileControlSettings.joystickSize}px`],
+      ['#mobile-button-size-value', `${this.mobileControlSettings.buttonSize}px`],
+      ['#mobile-control-opacity-value', `${Math.round(this.mobileControlSettings.opacity * 100)}%`],
+    ];
+    for (const [selector, value] of values) {
+      const output = this.gamePanel.querySelector<HTMLOutputElement>(selector);
+      if (output) output.value = value;
+    }
+  };
 
   setSprintingReleased(): void {
     this.actions.setSprinting(false);
@@ -555,22 +671,11 @@ export class UI {
       </section>
       <div class="interaction-prompt" id="interaction-prompt" role="status" aria-live="polite"></div>
       <div class="desktop-hints"><span>WASD MOVE</span><span>SHIFT SPRINT</span><span>SPACE JUMP</span><span>CLICK ATTACK</span><span>F / RIGHT CLICK HEAVY</span><span>E USE</span><span>Q SPIRIT</span><span>C DODGE</span><span>R SPELL</span><span>T ERUPTION</span></div>
-      <div class="touch-controls">
-        <div class="joystick" role="application" aria-label="Touch movement joystick"><span></span></div>
-        <div class="touch-actions">
-          <button type="button" data-action="camera" aria-label="Switch camera"><span aria-hidden="true">◉</span><small>CAM</small></button>
-          <button type="button" data-action="jump" aria-label="Jump"><span aria-hidden="true">↑</span><small>JUMP</small></button>
-          <button type="button" data-action="dodge" aria-label="Dodge"><span aria-hidden="true">↗</span><small>DODGE</small></button>
-          <button type="button" data-action="block" aria-label="Hold block"><span aria-hidden="true">⬡</span><small>BLOCK</small></button>
-          <button type="button" data-action="spirit" aria-label="Use spirit ability"><span aria-hidden="true">✧</span><small>SPIRIT</small></button>
-          <button type="button" data-action="cast" aria-label="Cast arcane spell"><span aria-hidden="true">✦</span><small>CAST</small></button>
-          <button type="button" data-action="attack" class="attack-button" aria-label="Attack"><span aria-hidden="true">⚔</span><small>ATTACK</small></button>
-          <button type="button" data-action="heavy-attack" aria-label="Heavy attack"><span aria-hidden="true">⚔</span><small>HEAVY</small></button>
-          <button type="button" data-action="interact" aria-label="Use or interact"><span aria-hidden="true">◇</span><small>USE</small></button>
-          <button type="button" data-action="sprint" aria-label="Hold sprint"><span aria-hidden="true">»</span><small>RUN</small></button>
-          <button type="button" data-action="eruption" aria-label="Use ERUPTION"><span aria-hidden="true">✹</span><small>ERUPT</small></button>
-        </div>
+      <div class="touch-controls" id="touch-controls" aria-label="Touch gameplay controls">
+        <button type="button" class="joystick" aria-label="Move"><span class="joystick-rune" aria-hidden="true">✦</span><span class="joystick-thumb"></span></button>
+        <div class="touch-action-cluster" id="touch-action-cluster" aria-label="Combat actions"></div>
       </div>
+      <div class="portrait-rotate-hint" aria-live="polite"><span aria-hidden="true">⤾</span> ROTATE FOR LANDSCAPE COMBAT</div>
     `;
     this.buttons.clear();
     this.hud.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => {
@@ -832,6 +937,12 @@ export class UI {
       settings: `
         <div class="panel-intro"><span>YOUR ADVENTURE</span><p>Controls and current interface settings.</p></div>
         <div class="settings-list">
+          <div class="mobile-setting"><label for="mobile-hud-scale"><span>HUD SCALE</span><output id="mobile-hud-scale-value">${Math.round(this.mobileControlSettings.scale * 100)}%</output></label><input id="mobile-hud-scale" type="range" min="75" max="130" step="5" value="${Math.round(this.mobileControlSettings.scale * 100)}" data-mobile-setting="scale"></div>
+          <div class="mobile-setting"><label for="mobile-joystick-size"><span>JOYSTICK SIZE</span><output id="mobile-joystick-size-value">${this.mobileControlSettings.joystickSize}px</output></label><input id="mobile-joystick-size" type="range" min="84" max="152" step="4" value="${this.mobileControlSettings.joystickSize}" data-mobile-setting="joystickSize"></div>
+          <div class="mobile-setting"><label for="mobile-button-size"><span>BUTTON SIZE</span><output id="mobile-button-size-value">${this.mobileControlSettings.buttonSize}px</output></label><input id="mobile-button-size" type="range" min="44" max="76" step="4" value="${this.mobileControlSettings.buttonSize}" data-mobile-setting="buttonSize"></div>
+          <div class="mobile-setting"><label for="mobile-control-opacity"><span>CONTROL OPACITY</span><output id="mobile-control-opacity-value">${Math.round(this.mobileControlSettings.opacity * 100)}%</output></label><input id="mobile-control-opacity" type="range" min="35" max="100" step="5" value="${Math.round(this.mobileControlSettings.opacity * 100)}" data-mobile-setting="opacity"></div>
+          <label class="mobile-toggle"><span>LEFT-HANDED LAYOUT</span><input type="checkbox" data-mobile-setting="leftHanded" ${this.mobileControlSettings.leftHanded ? 'checked' : ''}></label>
+          <label class="mobile-toggle"><span>BUTTON LABELS</span><input type="checkbox" data-mobile-setting="labels" ${this.mobileControlSettings.labels ? 'checked' : ''}></label>
           <div><span>CREATURE TEST</span><button type="button" data-action="toggle-tyrannosaurus">${update?.tyrannosaurusTestActive ? 'REMOVE T-REX' : 'PLACE T-REX'}</button></div>
           <div><span>MOVE</span><b>W A S D · TOUCH JOYSTICK</b></div>
           <div><span>LOOK</span><b>MOUSE DRAG · TOUCH DRAG</b></div>

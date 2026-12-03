@@ -166,10 +166,12 @@ export class Player {
   private readonly controller: RAPIER.KinematicCharacterController;
 
   private createModel(initialPosition: THREE.Vector3): void {
-    this.visualRig = createCharacterRig(this.character.race);
+    const actorConfig = PLAYER_CHARACTER_ASSETS[this.character.race];
+    this.visualRig = actorConfig?.proceduralFallback === false
+      ? { model: new THREE.Group(), update: () => undefined }
+      : createCharacterRig(this.character.race);
     this.model.add(this.visualRig.model);
     this.captureDefaultWeaponParts(this.visualRig.model);
-    const actorConfig = PLAYER_CHARACTER_ASSETS[this.character.race];
     const elfMageConfig = PLAYER_ELF_MAGE_ASSETS[this.character.race];
     if (elfMageConfig && this.assets) {
       this.visualRig.model.visible = false;
@@ -209,9 +211,11 @@ export class Player {
     );
     const equippedWeapon = this.character.equipment.find((item) => item === 'Worn sword' || getWeaponAssetConfig(item))
       ?? 'Worn sword';
-    void this.equipWeapon(equippedWeapon).catch((error: unknown) => {
-      console.error(`Could not load equipped weapon "${equippedWeapon}".`, error);
-    });
+    if (actorConfig?.proceduralFallback !== false) {
+      void this.equipWeapon(equippedWeapon).catch((error: unknown) => {
+        console.error(`Could not load equipped weapon "${equippedWeapon}".`, error);
+      });
+    }
   }
 
   private async loadElfMageModel(config: ElfMageAssetConfig, assets: AssetManager): Promise<void> {
@@ -220,8 +224,8 @@ export class Player {
       loaded = await assets.loadModel(config.path, () => new THREE.Group());
     } catch (error) {
       if (!this.disposed) {
-        this.visualRig.model.visible = true;
-        console.warn(`Keeping the procedural ${this.character.race} model: ${config.path} could not be loaded.`, error);
+          this.visualRig.model.visible = true;
+          console.warn(`Keeping the procedural ${this.character.race} model: ${config.path} could not be loaded.`, error);
       }
       return;
     }
@@ -345,13 +349,13 @@ export class Player {
       loaded = await assets.loadModel(config.path, () => new THREE.Group());
     } catch (error) {
       if (!this.disposed) {
-        this.visualRig.model.visible = true;
-        console.warn(`Keeping the procedural ${this.character.race} model: ${config.path} could not be loaded.`, error);
+        if (config.proceduralFallback === false) {
+          console.error(`Could not load the ${this.character.race} character model: ${config.path}.`, error);
+        } else {
+          this.visualRig.model.visible = true;
+          console.warn(`Keeping the procedural ${this.character.race} model: ${config.path} could not be loaded.`, error);
+        }
       }
-      return;
-    }
-    if (this.disposed) {
-      assets.releaseModel(loaded.scene);
       return;
     }
 
@@ -390,8 +394,12 @@ export class Player {
       importedRig = new GLTFCharacterRig(loaded, runtimeConfig, assets, additionalClips);
     } catch (error) {
       assets.releaseModel(loaded.scene);
-      this.visualRig.model.visible = true;
-      console.warn(`Keeping the procedural ${this.character.race} model: ${config.path} was rejected.`, error);
+      if (config.proceduralFallback === false) {
+        console.error(`The ${this.character.race} character model was rejected: ${config.path}.`, error);
+      } else {
+        this.visualRig.model.visible = true;
+        console.warn(`Keeping the procedural ${this.character.race} model: ${config.path} was rejected.`, error);
+      }
       return;
     }
 
@@ -409,6 +417,13 @@ export class Player {
     this.mountThirdPersonWeapon(importedRig.model, runtimeConfig.weaponSocketName ?? 'WeaponSocket');
     if (previousRig.dispose) previousRig.dispose();
     else disposeActorModel(previousRig.model);
+    if (runtimeConfig.proceduralFallback === false) {
+      const equippedWeapon = this.character.equipment.find((item) => item === 'Worn sword' || getWeaponAssetConfig(item))
+        ?? 'Worn sword';
+      void this.equipWeapon(equippedWeapon).catch((error: unknown) => {
+        console.error(`Could not load equipped weapon "${equippedWeapon}".`, error);
+      });
+    }
   }
 
   private createFirstPersonWeapon(): void {
@@ -628,8 +643,13 @@ export class Player {
   }
 
   private resolveWeaponSocket(rig: THREE.Object3D, socketName: string): THREE.Object3D {
+    const heritageSocketName = this.character.race === 'Dwarf'
+      ? PLAYER_CHARACTER_ASSETS.Dwarf?.weaponSocketName
+      : undefined;
     const socket = rig.getObjectByName(socketName)
-      ?? (socketName === 'hand_R' ? rig.getObjectByName('WeaponSocket') : null);
+      ?? (socketName === 'hand_R'
+        ? rig.getObjectByName(heritageSocketName ?? '') ?? rig.getObjectByName('WeaponSocket')
+        : null);
     if (!socket) throw new Error(`Could not attach the equipped weapon: "${socketName}" was not found.`);
     return socket;
   }
@@ -996,7 +1016,7 @@ export class Player {
   }
 
   get supportsWeaponSweep(): boolean {
-    return this.visualRig instanceof GLTFCharacterRig;
+    return this.visualRig instanceof GLTFCharacterRig && this.visualRig.supportsWeaponSweep;
   }
 
   get canStartAttack(): boolean {

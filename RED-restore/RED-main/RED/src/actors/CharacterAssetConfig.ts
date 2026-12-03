@@ -85,8 +85,33 @@ export const PATCH_ANIMATED_KNIGHT: RiggedCharacterAssetConfig = {
   },
 };
 
+export const GRAB3D_DWARF: RiggedCharacterAssetConfig = {
+  path: 'assets/characters/races/dwarf-rigged-75k.glb',
+  targetHeight: 1.4,
+  proceduralFallback: false,
+  animations: {
+    walk: 'walk',
+    run: 'run',
+    sprint: 'run',
+  },
+  weaponSocketName: 'RightHand',
+  review: {
+    name: 'Grab3D Dwarf (optimized runtime derivative)',
+    author: 'Grab3D',
+    sourceUrl: 'https://grab3d.com/models/characters/dwarf/',
+    license: 'CC0-1.0',
+    fileSizeBytes: 5_956_536,
+    faceCount: 75_000,
+    maxTextureSize: 2048,
+    externalResourceCount: 0,
+    skeletonBoneCount: 24,
+    animationClips: ['run', 'walk'],
+  },
+};
+
 export const PLAYER_CHARACTER_ASSETS: Partial<Record<Race, RiggedCharacterAssetConfig>> = {
   Human: PATCH_ANIMATED_KNIGHT,
+  Dwarf: GRAB3D_DWARF,
 };
 
 export interface ElfMageAssetConfig {

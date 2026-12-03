@@ -44,6 +44,7 @@ export interface RiggedActorReview {
 export interface RiggedCharacterAssetConfig {
   path: string;
   targetHeight: number;
+  proceduralFallback?: boolean;
   walkSpeed?: number;
   runSpeed?: number;
   animationLibraryPath?: string;
@@ -256,6 +257,10 @@ export class GLTFCharacterRig implements CharacterRig {
         if (actions.length) this.attackActions.set(state, actions);
       }
     }
+  }
+
+  get supportsWeaponSweep(): boolean {
+    return (this.attackActions.get('attack')?.length ?? 0) > 0;
   }
 
   update(

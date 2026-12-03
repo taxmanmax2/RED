@@ -19,6 +19,8 @@ import { ArcaneSpellSystem } from './ArcaneSpellSystem';
 import { loadCreatureAsset, type GLTFCreatureRig } from '../creatures/CreatureAssetLoader';
 import { TYRANNOSAURUS_TEST_ASSET } from '../creatures/CreatureAssetConfig';
 import { createCharacterRig, type CharacterRig } from '../actors/CharacterRig';
+import { GLTFCharacterRig } from '../actors/GLTFCharacterRig';
+import { PLAYER_CHARACTER_ASSETS } from '../actors/CharacterAssetConfig';
 import { disposeActorModel } from '../actors/ActorGeometry';
 import { Player } from '../player/Player';
 import {
@@ -28,7 +30,7 @@ import {
   getWeaponDamageMultiplier,
   getWeaponReachMultiplier,
 } from '../player/WeaponConfig';
-import { createWeaponMount } from '../player/WeaponMount';
+import { createWeaponMount, filterWeaponVariant } from '../player/WeaponMount';
 import { World } from '../world/World';
 import { UI } from '../ui/UI';
 import {
@@ -109,6 +111,7 @@ export class Game {
   private menuPreview: CharacterRig | null = null;
   private menuPreviewWeapon: { loaded: Awaited<ReturnType<AssetManager['loadModel']>>; root: THREE.Group } | null = null;
   private menuPreviewWeaponSequence = 0;
+  private menuPreviewCharacterSequence = 0;
   private menuPreviewElapsed = 0;
   private menuPreviewScale = 1;
   private creatures: CreatureSystem | null = null;
@@ -295,25 +298,65 @@ export class Game {
 
   private showMenuPreview(race: Race, characterClass: CharacterClass, weapon: string): void {
     this.disposeMenuPreview();
+    this.menuPreviewElapsed = 0;
+    this.menuPreviewScale = 0;
+    if (race === 'Dwarf') {
+      const characterConfig = PLAYER_CHARACTER_ASSETS.Dwarf;
+      if (!characterConfig) return;
+      this.positionMenuCamera();
+      const sequence = ++this.menuPreviewCharacterSequence;
+      void this.loadMenuPreviewCharacter(characterConfig, characterClass, weapon, sequence);
+      return;
+    }
+
     this.menuPreview = createCharacterRig(race);
     this.menuPreview.model.position.set(4.2, this.world.getSurfaceHeight(4.2, 8), 8);
     this.menuPreview.model.rotation.y = 0;
     this.menuPreview.model.scale.setScalar(0.82);
     this.world.scene.add(this.menuPreview.model);
-    this.menuPreviewElapsed = 0;
-    this.menuPreviewScale = 0;
     this.positionMenuCamera();
     const config = getWeaponAssetConfig(weapon);
     if (!config || !config.compatibleClasses.includes(characterClass)) return;
     const sequence = ++this.menuPreviewWeaponSequence;
-    void this.loadMenuPreviewWeapon(config.path, sequence, config.attachment);
+    void this.loadMenuPreviewWeapon(config, race, sequence);
+  }
+
+  private async loadMenuPreviewCharacter(
+    config: NonNullable<typeof PLAYER_CHARACTER_ASSETS.Dwarf>,
+    characterClass: CharacterClass,
+    weaponName: string,
+    sequence: number,
+  ): Promise<void> {
+    const loaded = await this.assets.loadModel(config.path, () => new THREE.Group());
+    if (sequence !== this.menuPreviewCharacterSequence || this.playing) {
+      this.assets.releaseModel(loaded.scene);
+      return;
+    }
+    let rig: GLTFCharacterRig;
+    try {
+      rig = new GLTFCharacterRig(loaded, config, this.assets);
+    } catch (error) {
+      this.assets.releaseModel(loaded.scene);
+      console.error(`Could not create the Dwarf character preview from "${config.path}".`, error);
+      return;
+    }
+    this.menuPreview = rig;
+    rig.model.position.set(4.2, this.world.getSurfaceHeight(4.2, 8), 8);
+    rig.model.scale.setScalar(0.82);
+    this.world.scene.add(rig.model);
+    this.positionMenuCamera();
+    const weapon = getWeaponAssetConfig(weaponName);
+    if (!weapon || !weapon.compatibleClasses.includes(characterClass)) return;
+    const weaponSequence = ++this.menuPreviewWeaponSequence;
+    void this.loadMenuPreviewWeapon(weapon, 'Dwarf', weaponSequence);
   }
 
   private async loadMenuPreviewWeapon(
-    path: string,
+    config: NonNullable<ReturnType<typeof getWeaponAssetConfig>>,
+    race: Race,
     sequence: number,
-    attachment: NonNullable<ReturnType<typeof getWeaponAssetConfig>>['attachment'],
   ): Promise<void> {
+    const path = config.path;
     try {
       const response = await fetch(this.assets.resolveAssetUrl(path), { method: 'HEAD' });
       if (!response.ok) throw new Error(`Could not load preview weapon: HTTP ${response.status}.`);
@@ -322,21 +365,20 @@ export class Game {
         this.assets.releaseModel(loaded.scene);
         return;
       }
-      let hasMeshes = false;
-      loaded.scene.traverse((object) => {
-        if (object instanceof THREE.Mesh) hasMeshes = true;
-      });
-      if (!hasMeshes) {
+      if (filterWeaponVariant(loaded.scene, config.meshNamePrefix) === 0) {
         this.assets.releaseModel(loaded.scene);
-        throw new Error(`Preview weapon "${path}" contains no renderable meshes.`);
+        throw new Error(`Preview weapon "${path}" contains no meshes for ${config.meshNamePrefix ?? 'the selected variant'}.`);
       }
-      let socket = this.menuPreview.model.getObjectByName(attachment.socketName);
-      if (!socket) socket = this.menuPreview.model.getObjectByName('WeaponSocket');
+      let socket = this.menuPreview.model.getObjectByName(config.attachment.socketName);
+      const heritageSocket = config.attachment.socketName === 'hand_R'
+        ? PLAYER_CHARACTER_ASSETS[race]?.weaponSocketName
+        : undefined;
+      if (!socket) socket = this.menuPreview.model.getObjectByName(heritageSocket ?? 'WeaponSocket');
       if (!socket) {
         this.assets.releaseModel(loaded.scene);
         return;
       }
-      const mount = createWeaponMount(loaded.scene, attachment);
+      const mount = createWeaponMount(loaded.scene, config.attachment);
       socket.add(mount.root);
       this.menuPreviewWeapon = { loaded, root: mount.root };
     } catch (error) {
@@ -1555,6 +1597,7 @@ export class Game {
 
   private disposeMenuPreview(): void {
     this.menuPreviewWeaponSequence++;
+    this.menuPreviewCharacterSequence++;
     if (this.menuPreviewWeapon) {
       this.menuPreviewWeapon.root.removeFromParent();
       this.assets.releaseModel(this.menuPreviewWeapon.loaded.scene);
@@ -1562,7 +1605,8 @@ export class Game {
     }
     if (this.menuPreview) {
       this.world.scene.remove(this.menuPreview.model);
-      disposeActorModel(this.menuPreview.model);
+      if (this.menuPreview.dispose) this.menuPreview.dispose();
+      else disposeActorModel(this.menuPreview.model);
     }
     this.menuPreview = null;
   }
